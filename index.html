@@ -861,16 +861,10 @@
                 overflow: visible !important;
             }
 
+            .overflow-badge,
+            .print-overflow-banner,
             .print-overflow-banner.has-overflow {
-                display: block !important;
-                background: #fef2f2 !important;
-                color: #991b1b !important;
-                border: 2px solid #dc2626 !important;
-                border-radius: 0 !important;
-                padding: 4px 8px !important;
-                margin-bottom: 4px !important;
-                font-size: 12px !important;
-                font-weight: 900 !important;
+                display: none !important;
             }
 
             table {
@@ -918,9 +912,8 @@
             }
 
             tr.overflow-alert {
-                background: #fef2f2 !important;
-                outline: 2px solid #dc2626 !important;
-                outline-offset: -2px !important;
+                background: transparent !important;
+                outline: none !important;
             }
 
             input.song-name-input, input.artist-input { display: none !important; }
@@ -2293,10 +2286,24 @@
         }
 
         function checkAndMarkOverflowRows() {
+            const banner = document.getElementById('print-overflow-banner');
+            const tbody = document.getElementById('playlist-tbody');
+
+            // 印刷プレビュー／印刷時は警告バナー・赤枠・バッジを出さない
+            if (window.matchMedia && window.matchMedia('print').matches) {
+                if (banner) {
+                    banner.classList.remove('has-overflow');
+                    banner.textContent = '';
+                }
+                if (tbody) {
+                    tbody.querySelectorAll('tr.overflow-alert').forEach(tr => tr.classList.remove('overflow-alert'));
+                    tbody.querySelectorAll('.overflow-badge').forEach(badge => badge.remove());
+                }
+                return;
+            }
+
             const rightPanel = document.querySelector('.right-panel');
             const table = rightPanel ? rightPanel.querySelector('table') : null;
-            const tbody = document.getElementById('playlist-tbody');
-            const banner = document.getElementById('print-overflow-banner');
             if (!table || !tbody || !banner) return;
         
             const rows = Array.from(tbody.querySelectorAll('tr.draggable-row'));
