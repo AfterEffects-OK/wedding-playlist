@@ -975,7 +975,7 @@
             <div id="welcome-drop-zone" class="drop-zone welcome-zone">
                 <div class="drop-title">📝 迎賓・食事・お見送り用ファイル</div>
                 <p>ファイルをドロップまたは選択（複数同時選択可）</p>
-                <span class="sub-text">（「迎賓」「食事BGM」「歓談曲」「お見送り」等のファイル名に対応）</span>
+                <span class="sub-text">（「迎賓」「食事BGM」「歓談曲」「フォトラウンド」「テーブルフォト」「お見送り」等のファイル名に対応）</span>
                 <div id="welcome-status" class="file-status">未読み込み</div>
                 <input type="file" id="welcome-file-input" accept=".txt,.csv" multiple style="display: none;">
             </div>
@@ -1128,9 +1128,13 @@
         let welcomeMemoContent = "";
         let farewellMemoContent = "";
         let foodMemoContent = "";
+        let photoRoundMemoContent = "";
+        let tablePhotoMemoContent = "";
         let welcomeLoaded = false;
         let farewellLoaded = false;
         let foodLoaded = false;
+        let photoRoundLoaded = false;
+        let tablePhotoLoaded = false;
         let loadedSpecialFileNames = [];
         let autoInsertTimer = null;
         let memoDebounceTimer = null;
@@ -1177,7 +1181,7 @@
                 const cleaned = nameBase
                     .replace(/^\d{4}[./-]?\d{1,2}[./-]?\d{1,2}[_\s-]*/, '')
                     .replace(/^\d{1,2}[月./\-_]+\d{1,2}[_\s-]*/, '')
-                    .replace(/メインBGM|迎賓|お見送り|送賓|食事BGM|歓談曲|プレイリスト/g, '')
+                    .replace(/メインBGM|迎賓|お見送り|送賓|食事BGM|歓談曲|フォトラウンド|テーブルフォト|プレイリスト/g, '')
                     .replace(/[・]/g, ' ')
                     .trim();
 
@@ -1269,6 +1273,10 @@
                         parseFarewellData(text);
                     } else if (fileName.includes('食事BGM') || fileName.includes('歓談曲')) {
                         parseFoodData(text);
+                    } else if (fileName.includes('フォトラウンド')) {
+                        parsePhotoRoundData(text);
+                    } else if (fileName.includes('テーブルフォト')) {
+                        parseTablePhotoData(text);
                     } else {
                         parseWelcomeData(text);
                     }
@@ -1345,6 +1353,64 @@
             updateMemoTextareaContent();
         }
 
+        function parsePhotoRoundData(text) {
+            const lines = text.split(/\r\n|\n/);
+            if (lines.length < 2) return;
+
+            const header = lines[0].split('\t');
+            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
+            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
+
+            if (nameIdx === -1) {
+                alert('フォトラウンド用ファイルのフォーマットが不整合です。');
+                return;
+            }
+
+            let textContent = "【フォトラウンド用プレイリスト】\n";
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const cols = lines[i].split('\t');
+                const name = cols[nameIdx] || '';
+                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
+                if (name) {
+                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
+                }
+            }
+
+            photoRoundMemoContent = textContent;
+            photoRoundLoaded = true;
+            updateMemoTextareaContent();
+        }
+
+        function parseTablePhotoData(text) {
+            const lines = text.split(/\r\n|\n/);
+            if (lines.length < 2) return;
+
+            const header = lines[0].split('\t');
+            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
+            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
+
+            if (nameIdx === -1) {
+                alert('テーブルフォト用ファイルのフォーマットが不整合です。');
+                return;
+            }
+
+            let textContent = "【テーブルフォト用プレイリスト】\n";
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const cols = lines[i].split('\t');
+                const name = cols[nameIdx] || '';
+                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
+                if (name) {
+                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
+                }
+            }
+
+            tablePhotoMemoContent = textContent;
+            tablePhotoLoaded = true;
+            updateMemoTextareaContent();
+        }
+
         function parseFarewellData(text) {
             const lines = text.split(/\r\n|\n/);
             if (lines.length < 2) return;
@@ -1378,7 +1444,13 @@
 
         function updateMemoTextareaContent() {
             const memoTextarea = document.querySelector('.memo-textarea');
-            const combined = [welcomeMemoContent, foodMemoContent, farewellMemoContent].filter(Boolean).join("\n\n").trim();
+            const combined = [
+                welcomeMemoContent,
+                foodMemoContent,
+                photoRoundMemoContent,
+                tablePhotoMemoContent,
+                farewellMemoContent
+            ].filter(Boolean).join("\n\n").trim();
             if (memoTextarea) {
                 memoTextarea.value = combined;
                 updatePrintMemoBox(memoTextarea);
@@ -1639,6 +1711,7 @@
         }
 
         window.addEventListener('beforeprint', refreshAllPrintScales);
+        window.addEventListener('afterprint', () => requestAnimationFrame(checkAndMarkOverflowRows));
 
         function saveCurrentInputs() {
             const rows = document.querySelectorAll('#playlist-tbody tr');
@@ -1875,7 +1948,13 @@
             let cueOptionsHtml = CUE_OPTIONS.map(opt => `<option value="${opt}">${opt}</option>`).join('');
 
             const memoTextareaEl = document.querySelector('.memo-textarea');
-            const currentMemoValue = memoTextareaEl ? memoTextareaEl.value : [welcomeMemoContent, foodMemoContent, farewellMemoContent].filter(Boolean).join("\n\n").trim();
+            const currentMemoValue = memoTextareaEl ? memoTextareaEl.value : [
+                welcomeMemoContent,
+                foodMemoContent,
+                photoRoundMemoContent,
+                tablePhotoMemoContent,
+                farewellMemoContent
+            ].filter(Boolean).join("\n\n").trim();
 
             let html = `
                 <div class="print-header">
@@ -2305,31 +2384,30 @@
             const rightPanel = document.querySelector('.right-panel');
             const table = rightPanel ? rightPanel.querySelector('table') : null;
             if (!table || !tbody || !banner) return;
-        
+
             const rows = Array.from(tbody.querySelectorAll('tr.draggable-row'));
             const thead = table.querySelector('thead');
-        
+
             // A4横向き(210mm) - 上下余白(4mm) - 印刷ヘッダー/バナー余裕 ≒ 176mm
             const pxPerMm = 96 / 25.4;
             const maxPrintTableHeight = 176 * pxPerMm;
-        
+
             // 画面表示と印刷表示の縦比率を補正（印刷時はtdがコンパクトになる）
-            // 実際に印刷プレビュー中かどうかで分岐
             const isPrintView = window.matchMedia && window.matchMedia('print').matches;
             const printRatio = isPrintView ? 1 : 0.42;
-        
+
             const theadHeight = (thead ? thead.getBoundingClientRect().height : 28) * printRatio;
             let cumulativeHeight = theadHeight;
             const overflowItems = [];
-        
+
             rows.forEach((tr, idx) => {
                 const rawHeight = tr.getBoundingClientRect().height;
                 const estimatedPrintHeight = rawHeight * printRatio;
                 cumulativeHeight += estimatedPrintHeight;
-        
+
                 const isOverflow = cumulativeHeight > maxPrintTableHeight;
                 tr.classList.toggle('overflow-alert', isOverflow);
-        
+
                 const sceneTd = tr.querySelector('td.scene-td');
                 let badge = sceneTd ? sceneTd.querySelector('.overflow-badge') : null;
                 if (isOverflow && sceneTd) {
@@ -2342,7 +2420,7 @@
                 } else if (badge) {
                     badge.remove();
                 }
-        
+
                 if (isOverflow) {
                     const rowData = currentRows[idx];
                     const label = rowData?.isBlank
@@ -2351,7 +2429,7 @@
                     overflowItems.push(label);
                 }
             });
-        
+
             if (overflowItems.length > 0) {
                 banner.classList.add('has-overflow');
                 banner.textContent =
