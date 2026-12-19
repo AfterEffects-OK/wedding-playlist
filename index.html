@@ -688,6 +688,41 @@
 
         .print-header { display: none; }
 
+        /* 画面上：A4横向き1枚から溢れるレコードの警戒表示 */
+        tr.overflow-alert {
+            background: rgba(239, 68, 68, 0.14) !important;
+            outline: 2px solid #ef4444;
+            outline-offset: -2px;
+        }
+
+        .overflow-badge {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #ef4444;
+            color: #fff;
+            vertical-align: middle;
+        }
+
+        .print-overflow-banner {
+            display: none;
+            margin-bottom: 8px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #f87171;
+            background: rgba(239, 68, 68, 0.15);
+            color: #fecaca;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .print-overflow-banner.has-overflow {
+            display: block;
+        }
+
         /* 印刷用スタイル */
         @page {
             size: landscape;
@@ -715,7 +750,7 @@
                 width: 100% !important;
             }
 
-            .dropzones-wrapper, .controls, header, .subtitle, .action-column, .modal-overlay {
+            .dropzones-wrapper, .controls, header, .subtitle, .action-column, .modal-overlay, .overflow-badge {
                 display: none !important;
             }
 
@@ -782,6 +817,8 @@
                 border: 1px solid #ddd !important;
                 padding: 4px !important;
                 border-radius: 0 !important;
+                max-height: 196mm !important;
+                overflow: hidden !important;
             }
 
             .left-panel h3 {
@@ -794,15 +831,23 @@
             }
 
             .memo-textarea { display: none !important; }
-            
+
             .print-memo-container {
                 display: block !important;
                 width: 100% !important;
+                max-height: calc(196mm - 20px) !important;
                 box-sizing: border-box !important;
                 font-family: 'Klee One', cursive, sans-serif !important;
                 font-weight: 700 !important;
                 color: #000 !important;
                 overflow: hidden !important;
+                transform-origin: top left !important;
+            }
+
+            .print-memo-container.multi-col {
+                column-count: 2 !important;
+                column-gap: 10px !important;
+                column-fill: auto !important;
             }
 
             .print-memo-line {
@@ -814,6 +859,18 @@
             .right-panel {
                 flex: 2.7 !important;
                 overflow: visible !important;
+            }
+
+            .print-overflow-banner.has-overflow {
+                display: block !important;
+                background: #fef2f2 !important;
+                color: #991b1b !important;
+                border: 2px solid #dc2626 !important;
+                border-radius: 0 !important;
+                padding: 4px 8px !important;
+                margin-bottom: 4px !important;
+                font-size: 12px !important;
+                font-weight: 900 !important;
             }
 
             table {
@@ -860,9 +917,14 @@
                 overflow: hidden !important;
             }
 
+            tr.overflow-alert {
+                background: #fef2f2 !important;
+                outline: 2px solid #dc2626 !important;
+                outline-offset: -2px !important;
+            }
+
             input.song-name-input, input.artist-input { display: none !important; }
 
-            /* 曲名（1行目）と赤文字の再生指示（2行目・曲名の直下）を縦に配置 */
             .print-song-name {
                 display: block !important;
                 font-size: 22px !important;
@@ -931,7 +993,6 @@
                 <div id="main-status" class="file-status">未読み込み</div>
                 <input type="file" id="file-input" accept=".txt,.csv" style="display: none;">
             </div>
-            <!-- 「続きを読み込む」をドロップゾーンと同じデザインにし、ドロップ＆クリックに対応 -->
             <div id="import-drop-zone" class="drop-zone import-zone" style="border-color: #10b981; background: rgba(16, 185, 129, 0.05); cursor: pointer;" onclick="document.getElementById('import-json-input').click()">
                 <div class="drop-title" style="color: var(--success);">📂 続きを読み込む</div>
                 <p>保存したバックアップファイルをドロップ</p>
@@ -968,13 +1029,13 @@
                     <input type="number" id="input-dvd-count" class="media-count-input" min="0" value="0" placeholder="0">
                 </div>
             </div>
-            
+
             <div class="btn-group-right">
                 <button class="btn-sub-action" onclick="exportProjectData()" title="現在の作業状態をファイルに保存します">
                     <span>設定を保存</span>
                 </button>
-                
-                <button class="btn-print" onclick="window.print()">
+
+                <button class="btn-print" onclick="refreshAllPrintScales(); setTimeout(() => window.print(), 50);">
                     <span>A4横向きで印刷</span>
                 </button>
             </div>
@@ -1005,7 +1066,6 @@
                     <button type="button" class="cue-chip-btn time-chip" onclick="toggleTimeBuilder()">＋時間指定の追加</button>
                 </div>
 
-                <!-- 時間指定をその場ですばやく追加するビルダーボックス -->
                 <div class="time-builder-box" id="time-builder-box">
                     <label style="color: var(--primary); margin-bottom: 6px;">時間指定の作成</label>
                     <div class="time-input-row">
@@ -1034,10 +1094,8 @@
                     <label style="font-size: 11px; color: var(--text-sub); margin: 0;">設定中の指示リスト（↑↓ボタンで順序変更可能）：</label>
                     <button type="button" class="clear-seq-btn" onclick="clearSequence()">全クリア</button>
                 </div>
-                
-                <div class="sequence-list-box" id="sequence-list-box">
-                    <!-- JSで動的生成 -->
-                </div>
+
+                <div class="sequence-list-box" id="sequence-list-box"></div>
             </div>
 
             <div class="modal-field">
@@ -1065,12 +1123,12 @@
 
         const GROUP_MAP = {
             "迎賓": "front", "入場": "front", "乾杯準備": "front", "乾杯": "front", "ケーキ準備": "front", "ケーキ入刀": "front", "シェアリング": "front", "歓談": "front",
-            "お色直し退場": "middle_exit", "中座": "middle_exit", "新郎中座": "middle_exit", 
+            "お色直し退場": "middle_exit", "中座": "middle_exit", "新郎中座": "middle_exit",
             "再入場": "middle_reentry", "テーブルラウンド": "middle_other", "フォトラウンド": "middle_other", "キャンドル": "middle_other", "メイン演出": "middle_other",
             "新婦手紙": "back", "花束贈呈": "back", "両家代表謝辞": "back", "おひらき": "back", "退場": "back", "送賓": "back"
         };
 
-        const MIN_SCALE_X = 0.5; // 文字幅の下限は50%
+        const MIN_SCALE_X = 0.5;
 
         let currentRows = [];
         let draggedIndex = null;
@@ -1480,6 +1538,7 @@
                     applySongNameScale(printSpan, inputEl.value);
                 }
             }
+            requestAnimationFrame(checkAndMarkOverflowRows);
         }
 
         function updateArtist(inputEl, idx) {
@@ -1494,10 +1553,6 @@
             }
         }
 
-        /**
-         * テキストが指定の枠幅に収まるよう横幅スケール（scaleX）を計算して適用する
-         * 文字幅の縮小率は MIN_SCALE_X（0.5 = 50%）を下回らないように制限する
-         */
         function applyTextScaleToFit(spanEl, text, {
             maxWidth,
             fontSize,
@@ -1587,6 +1642,7 @@
             if (memoTextarea) {
                 updatePrintMemoBox(memoTextarea);
             }
+            checkAndMarkOverflowRows();
         }
 
         window.addEventListener('beforeprint', refreshAllPrintScales);
@@ -1612,9 +1668,6 @@
             });
         }
 
-        // ==========================================
-        // プロジェクトデータの保存（エクスポート）と読み込み（インポート）
-        // ==========================================
         function exportProjectData() {
             saveCurrentInputs();
 
@@ -1632,7 +1685,7 @@
             const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            
+
             const coupleName = document.getElementById('input-couple').value.trim() || 'wedding_playlist';
             a.download = `${coupleName}_BGM指示書_backup.json`;
             a.href = url;
@@ -1699,7 +1752,7 @@
             const coupleVal = document.getElementById('input-couple').value;
             const cdCountVal = parseInt(document.getElementById('input-cd-count').value, 10) || 0;
             const dvdCountVal = parseInt(document.getElementById('input-dvd-count').value, 10) || 0;
-            
+
             let processedCouple = coupleVal.trim().replace(/[・]/g, ' ');
             if (processedCouple) {
                 if (!processedCouple.includes('様')) {
@@ -1716,7 +1769,7 @@
 
             const returnCdText = `<span class="return-cd-print">${returnMediaStr}</span>`;
             const coupleText = `<span class="couple-name-large">${processedCouple}</span><span class="playlist-title-text">披露宴BGMプレイリスト</span> ${returnCdText}`;
-            
+
             let formattedDate = dateVal;
             if (dateVal) {
                 const parts = dateVal.split('-');
@@ -1752,12 +1805,22 @@
             if (!printBox) return;
 
             const lines = textarea.value.split('\n');
-            const containerWidth = 260;
+            const nonEmptyCount = lines.filter(l => l.trim() !== '').length;
 
-            const baseFontSize = 13;
-            const minFontSize = 7;
+            const useMultiCol = nonEmptyCount >= 28;
+            printBox.classList.toggle('multi-col', useMultiCol);
+
+            const containerWidth = useMultiCol ? 165 : 260;
+            const baseFontSize = useMultiCol ? 10.5 : 13;
+            const minFontSize = useMultiCol ? 6.5 : 7.5;
+
+            let lineFontSize = baseFontSize;
+            if (nonEmptyCount > 45) lineFontSize = Math.max(minFontSize, baseFontSize - 2.5);
+            else if (nonEmptyCount > 25) lineFontSize = Math.max(minFontSize, baseFontSize - 1.5);
+
+            const lineHeightRatio = nonEmptyCount > 35 ? 1.12 : 1.28;
             let htmlContent = '';
-            
+
             const measureSpan = document.createElement('span');
             measureSpan.style.visibility = 'hidden';
             measureSpan.style.position = 'absolute';
@@ -1768,13 +1831,13 @@
             measureSpan.style.fontWeight = '700';
             document.body.appendChild(measureSpan);
 
-            for (let line of lines) {
-                if (!line) {
-                    htmlContent += '<div style="height: 10px;"></div>';
+            for (const line of lines) {
+                if (!line.trim()) {
+                    htmlContent += `<div style="height: ${nonEmptyCount > 30 ? 3 : 7}px;"></div>`;
                     continue;
                 }
 
-                let currentSize = baseFontSize;
+                let currentSize = lineFontSize;
                 measureSpan.style.fontSize = currentSize + 'px';
                 measureSpan.innerText = line;
 
@@ -1789,11 +1852,23 @@
                     scaleX = Math.max(containerWidth / widthAtMinSize, MIN_SCALE_X);
                 }
 
-                htmlContent += `<div style="line-height: 1.35; overflow: hidden;"><span class="print-memo-line" style="font-size: ${currentSize}px; transform: scaleX(${scaleX.toFixed(4)});">${escapeHtml(line)}</span></div>`;
+                htmlContent += `<div style="line-height: ${lineHeightRatio}; break-inside: avoid; overflow: hidden;"><span class="print-memo-line" style="font-size: ${currentSize}px; transform: scaleX(${scaleX.toFixed(4)});">${escapeHtml(line)}</span></div>`;
             }
 
             document.body.removeChild(measureSpan);
+            printBox.style.transform = 'scaleY(1)';
+            printBox.style.width = '100%';
             printBox.innerHTML = htmlContent;
+
+            requestAnimationFrame(() => {
+                const maxPrintHeight = 680;
+                const actualHeight = printBox.scrollHeight;
+                if (actualHeight > maxPrintHeight && actualHeight > 0) {
+                    const scaleY = Math.max(maxPrintHeight / actualHeight, 0.55);
+                    printBox.style.transform = `scaleY(${scaleY.toFixed(3)})`;
+                    printBox.style.width = `${(100 / scaleY).toFixed(1)}%`;
+                }
+            });
         }
 
         function escapeHtml(str) {
@@ -1814,7 +1889,7 @@
                     <div id="display-datetime" class="print-datetime">${info.dateTimeText}</div>
                     <h2 id="display-title">${info.coupleText}</h2>
                 </div>
-                
+
                 <div class="layout-wrapper">
                     <div class="left-panel">
                         <h3>その他プレイリスト・メモ欄</h3>
@@ -1823,6 +1898,7 @@
                     </div>
 
                     <div class="right-panel">
+                        <div id="print-overflow-banner" class="print-overflow-banner" role="alert"></div>
                         <table>
                             <thead>
                                 <tr>
@@ -1968,6 +2044,7 @@
             });
 
             initDragAndDrop();
+            requestAnimationFrame(checkAndMarkOverflowRows);
         }
 
         function handleSceneChange(selectEl, idx) {
@@ -2030,6 +2107,7 @@
                     }
                 }
             }
+            requestAnimationFrame(checkAndMarkOverflowRows);
         }
 
         function openCueModal(selectEl, idx) {
@@ -2167,6 +2245,7 @@
 
             activeTimeSelectEl = null;
             activeTimeRowIdx = null;
+            requestAnimationFrame(checkAndMarkOverflowRows);
         }
 
         function initDragAndDrop() {
@@ -2212,6 +2291,69 @@
                 });
             });
         }
+
+        function checkAndMarkOverflowRows() {
+            const rightPanel = document.querySelector('.right-panel');
+            const table = rightPanel ? rightPanel.querySelector('table') : null;
+            const tbody = document.getElementById('playlist-tbody');
+            const banner = document.getElementById('print-overflow-banner');
+            if (!table || !tbody || !banner) return;
+
+            const rows = Array.from(tbody.querySelectorAll('tr.draggable-row'));
+            const thead = table.querySelector('thead');
+            const theadHeight = thead ? thead.getBoundingClientRect().height : 28;
+
+            // A4横向き(210mm) - 上下余白(4mm) - 印刷ヘッダー/バナー余裕 ≒ 176mm
+            const pxPerMm = 96 / 25.4;
+            const maxTableHeight = 176 * pxPerMm;
+
+            let cumulativeHeight = theadHeight;
+            const overflowItems = [];
+
+            rows.forEach((tr, idx) => {
+                const rowHeight = tr.getBoundingClientRect().height;
+                cumulativeHeight += rowHeight;
+
+                const isOverflow = cumulativeHeight > maxTableHeight;
+                tr.classList.toggle('overflow-alert', isOverflow);
+
+                const sceneTd = tr.querySelector('td.scene-td');
+                let badge = sceneTd ? sceneTd.querySelector('.overflow-badge') : null;
+                if (isOverflow && sceneTd) {
+                    if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'overflow-badge';
+                        badge.textContent = 'A4超過';
+                        sceneTd.appendChild(badge);
+                    }
+                } else if (badge) {
+                    badge.remove();
+                }
+
+                if (isOverflow) {
+                    const rowData = currentRows[idx];
+                    const label = rowData?.isBlank
+                        ? `${idx + 1}行目（空白行）`
+                        : `${idx + 1}行目${rowData?.scene ? `[${rowData.scene}]` : ''} ${rowData?.name || '(曲名なし)'}`;
+                    overflowItems.push(label);
+                }
+            });
+
+            if (overflowItems.length > 0) {
+                banner.classList.add('has-overflow');
+                banner.textContent =
+                    `⚠ A4横向き1枚に収まらないレコードが ${overflowItems.length} 件あります（印刷時に2ページ目へ溢れます）：` +
+                    overflowItems.slice(0, 5).join('、') +
+                    (overflowItems.length > 5 ? ` ほか${overflowItems.length - 5}件` : '');
+            } else {
+                banner.classList.remove('has-overflow');
+                banner.textContent = '';
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            requestAnimationFrame(checkAndMarkOverflowRows);
+        });
     </script>
 </body>
 </html>
