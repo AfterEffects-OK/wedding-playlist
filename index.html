@@ -832,7 +832,6 @@
 
             .memo-textarea { display: none !important; }
 
-            /* 修正：印刷時のクリップを緩和し、行数増加時も非表示にならないようにする */
             .print-memo-container {
                 display: block !important;
                 width: 100% !important;
@@ -858,6 +857,15 @@
                 white-space: normal !important;
                 overflow-wrap: anywhere !important;
                 word-break: break-word !important;
+                transform-origin: left top !important;
+            }
+
+            .print-memo-heading {
+                color: #dc2626 !important;
+                font-weight: 900 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
                 transform-origin: left top !important;
             }
 
@@ -1873,6 +1881,7 @@
             }
 
             let htmlContent = '';
+            let hasSeenHeading = false;
 
             const measureSpan = document.createElement('span');
             measureSpan.style.visibility = 'hidden';
@@ -1894,8 +1903,31 @@
                 }
 
                 const isHeading = /^【.+】$/.test(trimmed);
-                let currentSize = isHeading ? baseFontSize + 0.5 : baseFontSize;
+                if (isHeading) {
+                    const topSpace = hasSeenHeading ? 6 : 0;
+                    hasSeenHeading = true;
+                    const headingSize = +(baseFontSize + 0.6).toFixed(1);
+
+                    measureSpan.style.fontSize = headingSize + 'px';
+                    measureSpan.style.fontWeight = '900';
+                    measureSpan.innerText = trimmed;
+                    const measuredWidth = measureSpan.getBoundingClientRect().width;
+                    let scaleX = 1;
+                    if (measuredWidth > containerWidth && measuredWidth > 0) {
+                        scaleX = Math.max(containerWidth / measuredWidth, MIN_SCALE_X);
+                    }
+
+                    htmlContent += `
+                        <div style="margin-top: ${topSpace}px; padding-bottom: 1px; border-bottom: 1px solid #fca5a5; break-after: avoid;">
+                            <span class="print-memo-heading" style="font-size: ${headingSize}px; transform: scaleX(${scaleX.toFixed(4)});">${escapeHtml(trimmed)}</span>
+                        </div>
+                    `;
+                    continue;
+                }
+
+                let currentSize = baseFontSize;
                 measureSpan.style.fontSize = currentSize + 'px';
+                measureSpan.style.fontWeight = '700';
                 measureSpan.innerText = line;
 
                 while (measureSpan.getBoundingClientRect().width > containerWidth && currentSize > minFontSize) {
@@ -1906,18 +1938,13 @@
                 const measuredWidth = measureSpan.getBoundingClientRect().width;
                 const maxTwoLineWidth = containerWidth * 1.85;
                 let scaleX = 1;
-                if (!isHeading && measuredWidth > maxTwoLineWidth && measuredWidth > 0) {
+                if (measuredWidth > maxTwoLineWidth && measuredWidth > 0) {
                     scaleX = Math.max(maxTwoLineWidth / measuredWidth, 0.75);
-                } else if (isHeading && measuredWidth > containerWidth && measuredWidth > 0) {
-                    scaleX = Math.max(containerWidth / measuredWidth, MIN_SCALE_X);
                 }
 
-                const marginTop = isHeading && nonEmptyCount <= 45 ? 2 : 0;
-                const lineClampStyle = isHeading
-                    ? 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'
-                    : 'display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere;';
+                const lineClampStyle = 'display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere;';
 
-                htmlContent += `<div style="margin-top: ${marginTop}px; line-height: ${lineHeightRatio}; break-inside: avoid;"><span class="print-memo-line" style="font-size: ${currentSize}px; transform: scaleX(${scaleX.toFixed(4)}); ${lineClampStyle}">${escapeHtml(line)}</span></div>`;
+                htmlContent += `<div style="margin-top: 0px; line-height: ${lineHeightRatio}; break-inside: avoid;"><span class="print-memo-line" style="font-size: ${currentSize}px; transform: scaleX(${scaleX.toFixed(4)}); ${lineClampStyle}">${escapeHtml(line)}</span></div>`;
             }
 
             document.body.removeChild(measureSpan);
