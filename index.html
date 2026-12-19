@@ -1313,9 +1313,7 @@
                             parseWelcomeData(text);
                         }
 
-                        if (!loadedSpecialFileNames.includes(fileName)) {
-                            loadedSpecialFileNames.push(fileName);
-                        }
+                        loadedSpecialFileNames.push(fileName);
 
                         const statusEl = document.getElementById('welcome-status');
                         statusEl.innerText = '読み込み完了: ' + loadedSpecialFileNames.join(', ');
@@ -1328,45 +1326,56 @@
             });
         }
 
+        function appendMemoContent(newText) {
+            if (!newText) return;
+            const trimmedNew = newText.trim();
+            const memoTextarea = document.querySelector('.memo-textarea');
+
+            if (memoTextarea) {
+                const current = memoTextarea.value.trim();
+                memoTextarea.value = current ? `${current}\n\n${trimmedNew}` : trimmedNew;
+                welcomeMemoContent = memoTextarea.value;
+                updatePrintMemoBox(memoTextarea);
+            } else {
+                const current = welcomeMemoContent ? welcomeMemoContent.trim() : "";
+                welcomeMemoContent = current ? `${current}\n\n${trimmedNew}` : trimmedNew;
+            }
+        }
+
         function parseWelcomeData(text) {
             const parsed = safeParseSpecialPlaylist(text, '迎賓用プレイリスト', '迎賓');
             if (!parsed) return;
-            welcomeMemoContent = parsed;
+            appendMemoContent(parsed);
             welcomeLoaded = true;
-            updateMemoTextareaContent();
             if (currentRows.length > 0) syncSpecialRows();
         }
 
         function parseFoodData(text) {
             const parsed = safeParseSpecialPlaylist(text, '食事BGM用プレイリスト', '食事BGM');
             if (!parsed) return;
-            foodMemoContent = parsed;
+            appendMemoContent(parsed);
             foodLoaded = true;
-            updateMemoTextareaContent();
         }
 
         function parsePhotoRoundData(text) {
             const parsed = safeParseSpecialPlaylist(text, 'フォトラウンド用プレイリスト', 'フォトラウンド');
             if (!parsed) return;
-            photoRoundMemoContent = parsed;
+            appendMemoContent(parsed);
             photoRoundLoaded = true;
-            updateMemoTextareaContent();
         }
 
         function parseTablePhotoData(text) {
             const parsed = safeParseSpecialPlaylist(text, 'テーブルフォト用プレイリスト', 'テーブルフォト');
             if (!parsed) return;
-            tablePhotoMemoContent = parsed;
+            appendMemoContent(parsed);
             tablePhotoLoaded = true;
-            updateMemoTextareaContent();
         }
 
         function parseFarewellData(text) {
             const parsed = safeParseSpecialPlaylist(text, 'お見送り用プレイリスト', 'お見送り');
             if (!parsed) return;
-            farewellMemoContent = parsed;
+            appendMemoContent(parsed);
             farewellLoaded = true;
-            updateMemoTextareaContent();
             if (currentRows.length > 0) syncSpecialRows();
         }
 
@@ -1720,18 +1729,29 @@
                         currentRows = data.rows;
                     }
 
+                    // 復元前に旧セッションのフラグ・一時変数をリセット
+                    welcomeMemoContent = "";
+                    foodMemoContent = "";
+                    photoRoundMemoContent = "";
+                    tablePhotoMemoContent = "";
+                    farewellMemoContent = "";
+                    loadedSpecialFileNames = [];
+
+                    if (data.memoContent !== undefined) {
+                        welcomeMemoContent = data.memoContent;
+                    }
+
+                    controlsSection.style.display = 'flex';
+                    renderUI();
+
                     if (data.memoContent !== undefined) {
                         const memoTextarea = document.querySelector('.memo-textarea');
                         if (memoTextarea) {
                             memoTextarea.value = data.memoContent;
                             updatePrintMemoBox(memoTextarea);
-                        } else {
-                            welcomeMemoContent = data.memoContent;
                         }
                     }
 
-                    controlsSection.style.display = 'flex';
-                    renderUI();
                     updateHeaderPreview();
 
                     alert('保存データを正常に読み込みました！');
@@ -1810,23 +1830,23 @@
                 printBox.style.width = '100%';
             }
         }
-        
+
         function updatePrintMemoBox(textarea, syncFit = false) {
             const printBox = document.querySelector('.print-memo-container');
             if (!printBox) return;
-        
+
             const lines = textarea.value.split('\n');
             const nonEmptyCount = lines.filter(l => l.trim() !== '').length;
-        
+
             // 1列表示を維持（2行折り返しで曲数増に対応）
             printBox.classList.remove('multi-col');
-        
+
             const containerWidth = 265;
             let baseFontSize = 11.0;
             let minFontSize = 8.2;
             let lineHeightRatio = 1.08;
             let blankHeight = 2;
-        
+
             if (nonEmptyCount > 55) {
                 baseFontSize = 8.8;
                 minFontSize = 7.4;
@@ -1843,9 +1863,9 @@
                 lineHeightRatio = 1.04;
                 blankHeight = 1;
             }
-        
+
             let htmlContent = '';
-        
+
             const measureSpan = document.createElement('span');
             measureSpan.style.visibility = 'hidden';
             measureSpan.style.position = 'absolute';
@@ -1855,7 +1875,7 @@
             measureSpan.style.fontFamily = "'Klee One', cursive, sans-serif";
             measureSpan.style.fontWeight = '700';
             document.body.appendChild(measureSpan);
-        
+
             for (const line of lines) {
                 const trimmed = line.trim();
                 if (!trimmed) {
@@ -1864,19 +1884,18 @@
                     }
                     continue;
                 }
-        
+
                 const isHeading = /^【.+】$/.test(trimmed);
                 let currentSize = isHeading ? baseFontSize + 0.5 : baseFontSize;
                 measureSpan.style.fontSize = currentSize + 'px';
                 measureSpan.innerText = line;
-        
+
                 while (measureSpan.getBoundingClientRect().width > containerWidth && currentSize > minFontSize) {
                     currentSize = Math.max(minFontSize, +(currentSize - 0.5).toFixed(1));
                     measureSpan.style.fontSize = currentSize + 'px';
                 }
-        
+
                 const measuredWidth = measureSpan.getBoundingClientRect().width;
-                // 2行折り返しを前提に、極端な長文だけ軽く横圧縮（最大2行分≒containerWidth*1.85目安）
                 const maxTwoLineWidth = containerWidth * 1.85;
                 let scaleX = 1;
                 if (!isHeading && measuredWidth > maxTwoLineWidth && measuredWidth > 0) {
@@ -1884,20 +1903,20 @@
                 } else if (isHeading && measuredWidth > containerWidth && measuredWidth > 0) {
                     scaleX = Math.max(containerWidth / measuredWidth, MIN_SCALE_X);
                 }
-        
+
                 const marginTop = isHeading && nonEmptyCount <= 45 ? 2 : 0;
                 const lineClampStyle = isHeading
                     ? 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'
                     : 'display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere;';
-        
+
                 htmlContent += `<div style="margin-top: ${marginTop}px; line-height: ${lineHeightRatio}; break-inside: avoid;"><span class="print-memo-line" style="font-size: ${currentSize}px; transform: scaleX(${scaleX.toFixed(4)}); ${lineClampStyle}">${escapeHtml(line)}</span></div>`;
             }
-        
+
             document.body.removeChild(measureSpan);
             printBox.style.transform = 'scaleY(1)';
             printBox.style.width = '100%';
             printBox.innerHTML = htmlContent;
-        
+
             if (syncFit) {
                 applyPrintMemoVerticalFit(printBox);
             } else {
@@ -2037,6 +2056,7 @@
             const memoTextarea = document.querySelector('.memo-textarea');
             if (memoTextarea) {
                 memoTextarea.addEventListener('input', function() {
+                    welcomeMemoContent = this.value;
                     if (memoDebounceTimer) clearTimeout(memoDebounceTimer);
                     memoDebounceTimer = setTimeout(() => {
                         updatePrintMemoBox(this);
