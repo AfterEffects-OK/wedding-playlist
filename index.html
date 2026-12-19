@@ -2298,25 +2298,31 @@
             const tbody = document.getElementById('playlist-tbody');
             const banner = document.getElementById('print-overflow-banner');
             if (!table || !tbody || !banner) return;
-
+        
             const rows = Array.from(tbody.querySelectorAll('tr.draggable-row'));
             const thead = table.querySelector('thead');
-            const theadHeight = thead ? thead.getBoundingClientRect().height : 28;
-
+        
             // A4横向き(210mm) - 上下余白(4mm) - 印刷ヘッダー/バナー余裕 ≒ 176mm
             const pxPerMm = 96 / 25.4;
-            const maxTableHeight = 176 * pxPerMm;
-
+            const maxPrintTableHeight = 176 * pxPerMm;
+        
+            // 画面表示と印刷表示の縦比率を補正（印刷時はtdがコンパクトになる）
+            // 実際に印刷プレビュー中かどうかで分岐
+            const isPrintView = window.matchMedia && window.matchMedia('print').matches;
+            const printRatio = isPrintView ? 1 : 0.42;
+        
+            const theadHeight = (thead ? thead.getBoundingClientRect().height : 28) * printRatio;
             let cumulativeHeight = theadHeight;
             const overflowItems = [];
-
+        
             rows.forEach((tr, idx) => {
-                const rowHeight = tr.getBoundingClientRect().height;
-                cumulativeHeight += rowHeight;
-
-                const isOverflow = cumulativeHeight > maxTableHeight;
+                const rawHeight = tr.getBoundingClientRect().height;
+                const estimatedPrintHeight = rawHeight * printRatio;
+                cumulativeHeight += estimatedPrintHeight;
+        
+                const isOverflow = cumulativeHeight > maxPrintTableHeight;
                 tr.classList.toggle('overflow-alert', isOverflow);
-
+        
                 const sceneTd = tr.querySelector('td.scene-td');
                 let badge = sceneTd ? sceneTd.querySelector('.overflow-badge') : null;
                 if (isOverflow && sceneTd) {
@@ -2329,7 +2335,7 @@
                 } else if (badge) {
                     badge.remove();
                 }
-
+        
                 if (isOverflow) {
                     const rowData = currentRows[idx];
                     const label = rowData?.isBlank
@@ -2338,7 +2344,7 @@
                     overflowItems.push(label);
                 }
             });
-
+        
             if (overflowItems.length > 0) {
                 banner.classList.add('has-overflow');
                 banner.textContent =
