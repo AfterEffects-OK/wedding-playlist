@@ -726,7 +726,7 @@
         /* 印刷用スタイル */
         @page {
             size: landscape;
-            margin: 2mm 6mm 2mm 6mm; /* 上端、右端、下端、左端 */
+            margin: 2mm 6mm 2mm 6mm;
         }
 
         @media print {
@@ -832,15 +832,16 @@
 
             .memo-textarea { display: none !important; }
 
+            /* 修正：印刷時のクリップを緩和し、行数増加時も非表示にならないようにする */
             .print-memo-container {
                 display: block !important;
                 width: 100% !important;
-                max-height: calc(196mm - 20px) !important;
+                max-height: none !important;
                 box-sizing: border-box !important;
                 font-family: 'Klee One', cursive, sans-serif !important;
                 font-weight: 700 !important;
                 color: #000 !important;
-                overflow: hidden !important;
+                overflow: visible !important;
                 transform-origin: top left !important;
             }
 
@@ -1263,197 +1264,124 @@
             updateHeaderPreview();
         }
 
+        function safeParseSpecialPlaylist(text, title, alertLabel) {
+            const lines = String(text || '').split(/\r\n|\n/);
+            if (lines.length < 2) return null;
+
+            const header = lines[0].split('\t');
+            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
+            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
+
+            if (nameIdx === -1) {
+                alert(`${alertLabel}用ファイルのフォーマットが不整合です。`);
+                return null;
+            }
+
+            let textContent = `【${title}】\n`;
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const cols = lines[i].split('\t');
+                const name = (cols[nameIdx] || '').trim();
+                const artist = artistIdx !== -1 ? (cols[artistIdx] || '').trim() : '';
+                if (name) {
+                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
+                }
+            }
+            return textContent;
+        }
+
         function handleSpecialFiles(files) {
             Array.from(files).forEach(file => {
                 const fileName = file.name;
                 const reader = new FileReader();
                 reader.onload = function(e) {
-                    const text = e.target.result;
-                    if (fileName.includes('お見送り') || fileName.includes('送賓')) {
-                        parseFarewellData(text);
-                    } else if (fileName.includes('食事BGM') || fileName.includes('歓談曲')) {
-                        parseFoodData(text);
-                    } else if (fileName.includes('フォトラウンド')) {
-                        parsePhotoRoundData(text);
-                    } else if (fileName.includes('テーブルフォト')) {
-                        parseTablePhotoData(text);
-                    } else {
-                        parseWelcomeData(text);
-                    }
+                    try {
+                        const text = e.target.result;
+                        if (fileName.includes('お見送り') || fileName.includes('送賓')) {
+                            parseFarewellData(text);
+                        } else if (fileName.includes('食事BGM') || fileName.includes('歓談曲')) {
+                            parseFoodData(text);
+                        } else if (fileName.includes('フォトラウンド')) {
+                            parsePhotoRoundData(text);
+                        } else if (fileName.includes('テーブルフォト')) {
+                            parseTablePhotoData(text);
+                        } else {
+                            parseWelcomeData(text);
+                        }
 
-                    if (!loadedSpecialFileNames.includes(fileName)) {
-                        loadedSpecialFileNames.push(fileName);
-                    }
+                        if (!loadedSpecialFileNames.includes(fileName)) {
+                            loadedSpecialFileNames.push(fileName);
+                        }
 
-                    const statusEl = document.getElementById('welcome-status');
-                    statusEl.innerText = '読み込み完了: ' + loadedSpecialFileNames.join(', ');
-                    statusEl.classList.add('loaded');
+                        const statusEl = document.getElementById('welcome-status');
+                        statusEl.innerText = '読み込み完了: ' + loadedSpecialFileNames.join(', ');
+                        statusEl.classList.add('loaded');
+                    } catch (err) {
+                        console.error('handleSpecialFiles error:', err);
+                    }
                 };
                 reader.readAsText(file, 'UTF-8');
             });
         }
 
         function parseWelcomeData(text) {
-            const lines = text.split(/\r\n|\n/);
-            if (lines.length < 2) return;
-
-            const header = lines[0].split('\t');
-            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
-            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
-
-            if (nameIdx === -1) {
-                alert('迎賓用ファイルのフォーマットが不整合です。');
-                return;
-            }
-
-            let textContent = "【迎賓用プレイリスト】\n";
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i].trim()) continue;
-                const cols = lines[i].split('\t');
-                const name = cols[nameIdx] || '';
-                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
-                if (name) {
-                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
-                }
-            }
-
-            welcomeMemoContent = textContent;
+            const parsed = safeParseSpecialPlaylist(text, '迎賓用プレイリスト', '迎賓');
+            if (!parsed) return;
+            welcomeMemoContent = parsed;
             welcomeLoaded = true;
             updateMemoTextareaContent();
-
             if (currentRows.length > 0) syncSpecialRows();
         }
 
         function parseFoodData(text) {
-            const lines = text.split(/\r\n|\n/);
-            if (lines.length < 2) return;
-
-            const header = lines[0].split('\t');
-            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
-            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
-
-            if (nameIdx === -1) {
-                alert('食事BGM用ファイルのフォーマットが不整合です。');
-                return;
-            }
-
-            let textContent = "【食事BGM用プレイリスト】\n";
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i].trim()) continue;
-                const cols = lines[i].split('\t');
-                const name = cols[nameIdx] || '';
-                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
-                if (name) {
-                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
-                }
-            }
-
-            foodMemoContent = textContent;
+            const parsed = safeParseSpecialPlaylist(text, '食事BGM用プレイリスト', '食事BGM');
+            if (!parsed) return;
+            foodMemoContent = parsed;
             foodLoaded = true;
             updateMemoTextareaContent();
         }
 
         function parsePhotoRoundData(text) {
-            const lines = text.split(/\r\n|\n/);
-            if (lines.length < 2) return;
-
-            const header = lines[0].split('\t');
-            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
-            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
-
-            if (nameIdx === -1) {
-                alert('フォトラウンド用ファイルのフォーマットが不整合です。');
-                return;
-            }
-
-            let textContent = "【フォトラウンド用プレイリスト】\n";
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i].trim()) continue;
-                const cols = lines[i].split('\t');
-                const name = cols[nameIdx] || '';
-                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
-                if (name) {
-                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
-                }
-            }
-
-            photoRoundMemoContent = textContent;
+            const parsed = safeParseSpecialPlaylist(text, 'フォトラウンド用プレイリスト', 'フォトラウンド');
+            if (!parsed) return;
+            photoRoundMemoContent = parsed;
             photoRoundLoaded = true;
             updateMemoTextareaContent();
         }
 
         function parseTablePhotoData(text) {
-            const lines = text.split(/\r\n|\n/);
-            if (lines.length < 2) return;
-
-            const header = lines[0].split('\t');
-            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
-            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
-
-            if (nameIdx === -1) {
-                alert('テーブルフォト用ファイルのフォーマットが不整合です。');
-                return;
-            }
-
-            let textContent = "【テーブルフォト用プレイリスト】\n";
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i].trim()) continue;
-                const cols = lines[i].split('\t');
-                const name = cols[nameIdx] || '';
-                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
-                if (name) {
-                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
-                }
-            }
-
-            tablePhotoMemoContent = textContent;
+            const parsed = safeParseSpecialPlaylist(text, 'テーブルフォト用プレイリスト', 'テーブルフォト');
+            if (!parsed) return;
+            tablePhotoMemoContent = parsed;
             tablePhotoLoaded = true;
             updateMemoTextareaContent();
         }
 
         function parseFarewellData(text) {
-            const lines = text.split(/\r\n|\n/);
-            if (lines.length < 2) return;
-
-            const header = lines[0].split('\t');
-            const nameIdx = header.findIndex(h => h.includes('名前') || h.includes('曲名'));
-            const artistIdx = header.findIndex(h => h.includes('アーティスト'));
-
-            if (nameIdx === -1) {
-                alert('お見送り用ファイルのフォーマットが不整合です。');
-                return;
-            }
-
-            let textContent = "【お見送り用プレイリスト】\n";
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i].trim()) continue;
-                const cols = lines[i].split('\t');
-                const name = cols[nameIdx] || '';
-                const artist = artistIdx !== -1 ? (cols[artistIdx] || '') : '';
-                if (name) {
-                    textContent += `・${name}${artist ? ` / ${artist}` : ''}\n`;
-                }
-            }
-
-            farewellMemoContent = textContent;
+            const parsed = safeParseSpecialPlaylist(text, 'お見送り用プレイリスト', 'お見送り');
+            if (!parsed) return;
+            farewellMemoContent = parsed;
             farewellLoaded = true;
             updateMemoTextareaContent();
-
             if (currentRows.length > 0) syncSpecialRows();
         }
 
         function updateMemoTextareaContent() {
-            const memoTextarea = document.querySelector('.memo-textarea');
-            const combined = [
-                welcomeMemoContent,
-                foodMemoContent,
-                photoRoundMemoContent,
-                tablePhotoMemoContent,
-                farewellMemoContent
-            ].filter(Boolean).join("\n\n").trim();
-            if (memoTextarea) {
-                memoTextarea.value = combined;
-                updatePrintMemoBox(memoTextarea);
+            try {
+                const memoTextarea = document.querySelector('.memo-textarea');
+                const combined = [
+                    welcomeMemoContent,
+                    foodMemoContent,
+                    photoRoundMemoContent,
+                    tablePhotoMemoContent,
+                    farewellMemoContent
+                ].filter(Boolean).join("\n\n").trim();
+                if (memoTextarea) {
+                    memoTextarea.value = combined;
+                    updatePrintMemoBox(memoTextarea);
+                }
+            } catch (err) {
+                console.error('updateMemoTextareaContent error:', err);
             }
         }
 
@@ -1705,7 +1633,7 @@
 
             const memoTextarea = document.querySelector('.memo-textarea');
             if (memoTextarea) {
-                updatePrintMemoBox(memoTextarea);
+                updatePrintMemoBox(memoTextarea, true);
             }
             checkAndMarkOverflowRows();
         }
@@ -1866,14 +1794,29 @@
             }
         }
 
-        function updatePrintMemoBox(textarea) {
+        function applyPrintMemoVerticalFit(printBox) {
+            const maxPrintHeight = 680;
+            const actualHeight = printBox.scrollHeight;
+            if (actualHeight > maxPrintHeight && actualHeight > 0) {
+                // 修正：下限を0.7にし、width拡張によるクリップを防止
+                const scaleY = Math.max(maxPrintHeight / actualHeight, 0.7);
+                printBox.style.transform = `scaleY(${scaleY.toFixed(3)})`;
+                printBox.style.width = '100%';
+            } else {
+                printBox.style.transform = 'scaleY(1)';
+                printBox.style.width = '100%';
+            }
+        }
+
+        function updatePrintMemoBox(textarea, syncFit = false) {
             const printBox = document.querySelector('.print-memo-container');
             if (!printBox) return;
 
             const lines = textarea.value.split('\n');
             const nonEmptyCount = lines.filter(l => l.trim() !== '').length;
 
-            const useMultiCol = nonEmptyCount >= 28;
+            // 修正：20行以上で早めに2段組へ切替
+            const useMultiCol = nonEmptyCount >= 20;
             printBox.classList.toggle('multi-col', useMultiCol);
 
             const containerWidth = useMultiCol ? 165 : 260;
@@ -1926,15 +1869,11 @@
             printBox.style.width = '100%';
             printBox.innerHTML = htmlContent;
 
-            requestAnimationFrame(() => {
-                const maxPrintHeight = 680;
-                const actualHeight = printBox.scrollHeight;
-                if (actualHeight > maxPrintHeight && actualHeight > 0) {
-                    const scaleY = Math.max(maxPrintHeight / actualHeight, 0.55);
-                    printBox.style.transform = `scaleY(${scaleY.toFixed(3)})`;
-                    printBox.style.width = `${(100 / scaleY).toFixed(1)}%`;
-                }
-            });
+            if (syncFit) {
+                applyPrintMemoVerticalFit(printBox);
+            } else {
+                requestAnimationFrame(() => applyPrintMemoVerticalFit(printBox));
+            }
         }
 
         function escapeHtml(str) {
@@ -2368,7 +2307,6 @@
             const banner = document.getElementById('print-overflow-banner');
             const tbody = document.getElementById('playlist-tbody');
 
-            // 印刷プレビュー／印刷時は警告バナー・赤枠・バッジを出さない
             if (window.matchMedia && window.matchMedia('print').matches) {
                 if (banner) {
                     banner.classList.remove('has-overflow');
@@ -2388,11 +2326,9 @@
             const rows = Array.from(tbody.querySelectorAll('tr.draggable-row'));
             const thead = table.querySelector('thead');
 
-            // A4横向き(210mm) - 上下余白(4mm) - 印刷ヘッダー/バナー余裕 ≒ 176mm
             const pxPerMm = 96 / 25.4;
             const maxPrintTableHeight = 176 * pxPerMm;
 
-            // 画面表示と印刷表示の縦比率を補正（印刷時はtdがコンパクトになる）
             const isPrintView = window.matchMedia && window.matchMedia('print').matches;
             const printRatio = isPrintView ? 1 : 0.42;
 
