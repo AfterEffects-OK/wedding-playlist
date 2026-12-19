@@ -1309,8 +1309,10 @@
                             parsePhotoRoundData(text);
                         } else if (fileName.includes('テーブルフォト')) {
                             parseTablePhotoData(text);
-                        } else {
+                        } else if (fileName.includes('迎賓')) {
                             parseWelcomeData(text);
+                        } else {
+                            parseOtherData(text);
                         }
 
                         loadedSpecialFileNames.push(fileName);
@@ -1340,6 +1342,12 @@
                 const current = welcomeMemoContent ? welcomeMemoContent.trim() : "";
                 welcomeMemoContent = current ? `${current}\n\n${trimmedNew}` : trimmedNew;
             }
+        }
+
+        function parseOtherData(text) {
+            const parsed = safeParseSpecialPlaylist(text, 'その他のプレイリスト', 'その他');
+            if (!parsed) return;
+            appendMemoContent(parsed);
         }
 
         function parseWelcomeData(text) {
